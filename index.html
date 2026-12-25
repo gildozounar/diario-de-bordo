@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Diário de bordo</title>
+<meta name="claude:search" content="Aplicativo de celular em português para motorista de Uber registrar jornadas pelo odômetro: começar, ficar offline, voltar online e encerrar, com ganhos, gasolina, reserva do carro por km, meta mensal, calculadora de corrida e histórico. Visual inspirado em placas de estrada, azul quando online e amarelo quando offline.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Diário de bordo">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#2b323a">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icone-180.png">
+<link rel="icon" href="icone-192.png">
+<link rel="stylesheet" crossorigin href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
+<style>
+/* Placas de estrada: azul = serviço (online), amarelo = atenção (offline), asfalto = parado */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#14181d);--ink:light-dark(#14181d,#eef1f4);--soft:light-dark(#eceff2,#222930);--mut:light-dark(#525c66,#a5b0ba);--line:light-dark(#d3d9de,#343d46);--blue:light-dark(#0b4ea2,#7db4f5);--on:#0b4ea2;--off:#ffc61a;--road:#2b323a;--bad:light-dark(#b3201b,#ff8a80);--safe:env(safe-area-inset-bottom,0px)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Overpass,"Helvetica Neue",Arial,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:48px;border:0;border-radius:10px;padding:10px 16px;font-weight:600;background:var(--soft);touch-action:manipulation}
+:focus-visible{outline:3px solid #ff7a1a;outline-offset:2px}
+h1,h2,p,dl,dd,ul{margin:0;padding:0}h2{font-size:21px;line-height:1.2;font-weight:800}
+.mut{color:var(--mut);font-size:14px}.r{text-align:right}.bad{color:var(--bad)}
+main,.field>div{max-width:640px;margin:auto}
+main{padding:22px 16px calc(100px + var(--safe));display:grid;gap:30px;grid-template-columns:minmax(0,1fr)}
+main>section{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.field{background:var(--road);color:#fff;padding:calc(18px + env(safe-area-inset-top,0px)) 16px 20px;transition:background .3s}
+.field.on{background:var(--on)}.field.off{background:var(--off);color:#14181d}
+.field>div{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.top h1{font-size:32px;line-height:1.05;font-weight:800}.top span{font-weight:600;font-size:15px;text-align:right}
+.big{font-size:46px;line-height:1;font-weight:800;padding-top:6px}
+.odo{display:flex;gap:4px;align-items:end}.odo b{font-size:20px;padding:0 0 4px 6px}
+.odo i{display:block;width:46px;height:64px;overflow:hidden;border-radius:6px;background:#0c0e11;color:#fff;font-style:normal;box-shadow:inset 0 12px 10px -6px #000,inset 0 -12px 10px -6px #000,inset 0 0 0 1px #ffffff2e}
+.odo i>span{display:block;transition:transform .7s cubic-bezier(.3,.9,.3,1)}
+.odo i>span>em{display:block;height:64px;line-height:70px;text-align:center;font-style:normal;font-size:42px;font-weight:800;position:relative;z-index:-1}
+.odo i{position:relative;z-index:0}
+.acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.acts button{background:#ffffff26;color:inherit}.off .acts button{background:#00000017}
+.acts .main,.off .acts .main{grid-column:1/-1;min-height:64px;font-size:20px;font-weight:800;background:#fff;color:#14181d}
+.on .acts .main{background:var(--off)}.off .acts .main{background:var(--on);color:#fff}
+/* a estrada do dia */
+.road{display:flex;height:46px;background:var(--road);border-radius:4px;position:relative;padding:6px 0;gap:2px;overflow:hidden}
+.field:not(.on):not(.off) .road,.on .road{background:#0c0e11}
+.road i{display:block;background:#4b9bff;min-width:5px;position:relative}
+.road i.p{background:repeating-linear-gradient(-45deg,#ffc61a 0 7px,#14181d 7px 14px)}
+.road::after{content:"";position:absolute;inset:50% 0 auto;border-top:3px dashed #ffffffb0;margin-top:-1.5px}
+.key{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;font-weight:600}
+nav{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:var(--safe);z-index:5}
+nav button{flex:1;max-width:128px;background:none;border-radius:0;padding:9px 2px 8px;font-size:13px;min-height:58px;color:var(--mut);display:grid;justify-items:center;gap:3px}
+nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+nav [aria-current=page]{color:var(--blue);box-shadow:inset 0 3px var(--blue)}
+.nums{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 20px}
+.nums dt{font-size:14px;color:var(--mut)}.nums dd{font-size:25px;font-weight:800;line-height:1.15}
+.bar{height:14px;background:var(--soft);border-radius:3px;overflow:hidden}.field .bar{background:#ffffff30}.bar i{display:block;height:100%;background:var(--blue)}.field .bar i{background:var(--off)}
+.list{list-style:none;border-top:1px solid var(--line)}.list li{border-bottom:1px solid var(--line)}
+.row{width:100%;background:none;border-radius:0;text-align:left;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:12px 0;font-weight:400}
+.row b{font-size:17px}.row .bar{grid-column:1/-1;height:8px;margin-top:4px}
+.go{background:var(--on);color:#fff}.line{display:flex;gap:8px;flex-wrap:wrap}.line>button{flex:1 1 140px}
+.mes{display:flex;justify-content:space-between;align-items:center}.mes button{background:#ffffff26;width:48px;padding:0;font-size:24px}.mes h1{font-size:25px;font-weight:800;line-height:1.05}
+label{display:grid;gap:5px;font-weight:600;font-size:15px}
+input,select,textarea{width:100%;min-height:50px;border:1.5px solid var(--mut);border-radius:8px;background:var(--bg);color:var(--ink);padding:8px 12px;font-size:18px}
+textarea{min-height:76px;resize:vertical}label small{font-weight:400;font-size:14px;color:var(--mut)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:end}.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end}
+.field label{font-size:15px}
+dialog{border:0;padding:0;margin:auto auto 0;width:100%;max-width:640px;max-height:92dvh;background:var(--bg);color:var(--ink);border-radius:16px 16px 0 0;overflow-y:auto}
+dialog::backdrop{background:#000a}
+@media(min-width:700px){dialog{margin:auto;border-radius:16px}}
+dialog form{display:grid;gap:16px;padding:22px 16px calc(18px + var(--safe));grid-template-columns:minmax(0,1fr)}
+.end{display:flex;gap:8px;position:sticky;bottom:0;background:var(--bg);padding:10px 0 calc(6px + var(--safe));margin-bottom:-14px}.end button{flex:1}.end .go{flex:2}
+.end .main-km{font-size:18px}
+#km,#kmi{font-size:28px;font-weight:800;letter-spacing:.04em}
+.tr{display:grid;grid-template-columns:1.2fr 1fr 1fr 44px;gap:6px;align-items:center}.tr input,.tr select{font-size:16px;padding:6px 8px}.tr button{padding:0;font-size:22px}
+#toast{position:fixed;inset:auto 12px calc(76px + var(--safe));max-width:500px;margin:auto;background:var(--ink);color:var(--bg);border-radius:10px;padding:6px 8px 6px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;z-index:9;min-height:52px;font-weight:600}#toast[hidden]{display:none}
+#toast button{background:none;color:inherit;text-decoration:underline}
+table{width:100%;border-collapse:collapse}td,th{padding:10px 0;border-bottom:1px solid var(--line);text-align:left}th{font-size:14px;color:var(--mut);font-weight:600}td:last-child,th:last-child{text-align:right}td:last-child{font-weight:800}
+.chart{display:grid;gap:8px}.chart button{background:none;padding:0;min-height:44px;display:grid;grid-template-columns:82px minmax(0,1fr) 72px;gap:8px;align-items:center;text-align:left;border-radius:0}
+.chart i{display:block;height:26px;background:var(--blue);border-radius:0 3px 3px 0}.chart b{text-align:right}
+</style>
+<style>body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--road);z-index:4}</style>
+<input type="file" id="arq" accept=".json,application/json" hidden>
+<div id="app"><div class="field"><div><div class="top"><h1>Diário de bordo</h1></div><p>Carregando seus registros…</p></div></div></div>
+<nav id="nav" aria-label="Seções"></nav>
+<dialog id="dlg" aria-labelledby="dt"></dialog>
+<div id="toast" role="status" hidden></div>
+<script>
+{
+const $=i=>document.getElementById(i),app=$('app'),dlg=$('dlg');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const N=v=>{const n=Number(v);return isFinite(n)?n:0};
+const nf=(v,d=0)=>N(v).toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
+const R=v=>(N(v)<-.004?'-':'')+'R$\u00a0'+nf(Math.abs(N(v)),2);
+// "1.234,56", "12.50" e "10.000" viram número do jeito brasileiro
+const P=s=>{s=String(s??'').replace(/[^\d.,-]/g,'');if(!s)return null;if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');else if(/^\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,'');const n=parseFloat(s);return isFinite(n)?n:null};
+const inp=(v,d)=>v==null||v===''?'':N(v).toLocaleString('pt-BR',{useGrouping:false,maximumFractionDigits:d??2});
+const dISO=(d=new Date())=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const dD=s=>{const[a,b,c]=String(s).split('-').map(Number);return new Date(a,(b||1)-1,c||1)};
+const DS=['dom','seg','ter','qua','qui','sex','sáb'],DL=['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
+const dia=s=>{const d=dD(s);return DS[d.getDay()]+' '+String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')};
+const hm=min=>{min=Math.max(0,Math.round(N(min)));return Math.floor(min/60)+'h'+String(min%60).padStart(2,'0')};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+
+/* ---------- dados: ficam no aparelho e sincronizam com a conta ---------- */
+const solo=!window.claude,VER='1.0';
+let bk=0;try{bk=Number(localStorage.getItem('bordo-backup'))||0}catch(e){}
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+const COLS=['jornadas','usos','revisoes','ajustes'],KEY='bordo1';
+const PAD={meta:1000,jornadas:4,horas:8,man:.12,pne:.05,dep:.15,gas:null};
+let S={jornadas:{},usos:{},revisoes:{},ajustes:{}},pend={},db=null,sync='local',loaded=false,got=0;
+try{const x=JSON.parse(localStorage.getItem(KEY)||'null');if(x&&x.S){for(const c of COLS)S[c]=x.S[c]||{};pend=x.pend||{};loaded=Object.keys(S.jornadas).length>0}}catch(e){}
+const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify({S,pend}));if(sync==='cheio')sync='local'}catch(e){sync='cheio';setTimeout(()=>toast('Não consegui salvar neste aparelho. Faça um backup agora.'),50)}};
+const cfg=()=>({...PAD,...(S.ajustes.geral||{})});
+let undo=null;
+function put(col,id,doc,msg){const prev=S[col][id];if(doc)S[col][id]=doc;else delete S[col][id];if(!solo)pend[col+'/'+id]=uid();keep();flush();
+  if(msg){undo=[[col,id,prev]];toast(msg,true)}render()}
+function toast(m,u){const t=$('toast');t.innerHTML='<span></span>'+(u?'<button type="button" data-a="undo">Desfazer</button>':'');t.firstChild.textContent=m;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,u?8000:4000)}
+let busy=false;
+async function flush(){if(!db||busy)return;busy=true;let fail=false;
+  for(const k of Object.keys(pend)){const tag=pend[k],[c,id]=k.split('/');
+    try{const d=S[c][id];if(d)await db.doc(k).set(JSON.parse(JSON.stringify(d)));else await db.doc(k).delete();if(pend[k]===tag)delete pend[k];keep()}catch(e){fail=true;if(e&&e.code==='invalid_argument')sync='erro'}}
+  busy=false;const s=fail?(sync==='erro'?'erro':'espera'):'ok';if(!fail&&Object.keys(pend).length)flush();if(s!==sync){sync=s;if(tab==='ajustes')render()}}
+setInterval(()=>{if(Object.keys(pend).length)flush()},20000);addEventListener('online',flush);
+(async()=>{await null;let d=null;try{d=window.claude&&window.claude.use?await window.claude.use('db'):null}catch(e){}
+  if(!d){loaded=true;render();return}
+  db=d;const lim=setTimeout(()=>{loaded=true;sync='espera';render()},10000),seen={};
+  for(const c of COLS)d.collection(c).onSnapshot(q=>{if(q.metadata.fromCache)return;seen[c]=1;const n={};
+      for(const s of q.docs)n[s.id]=s.data();
+      for(const k in pend){const[a,id]=k.split('/');if(a!==c)continue;if(S[c][id])n[id]=S[c][id];else delete n[id]}
+      const ch=JSON.stringify(n)!==JSON.stringify(S[c]);S[c]=n;keep();
+      const first=!loaded;if(COLS.every(x=>seen[x])){clearTimeout(lim);loaded=true;sync=Object.keys(pend).length?'espera':'ok'}
+      if((ch&&loaded)||first&&loaded)render()},()=>{clearTimeout(lim);sync='erro';loaded=true;render()});
+  flush()})();
+
+/* ---------- contas (as mesmas da planilha) ---------- */
+const fimT=t=>t.kf??t.ka??t.ki;
+const kmDe=(j,t)=>(j.trechos||[]).filter(x=>x.t===t).reduce((a,x)=>a+Math.max(0,N(fimT(x))-N(x.ki)),0);
+const minT=j=>(j.trechos||[]).filter(x=>x.t==='on'&&x.hi).reduce((a,x)=>a+Math.max(0,(x.hf||(j.status==='aberta'?Date.now():x.hi))-x.hi),0)/60000;
+function calc(j){const c=cfg(),pv=j.prov||c,km=kmDe(j,'on'),min=j.minutos??minT(j),bruto=N(j.ganhos)+N(j.extras),taxa=N(pv.man)+N(pv.pne)+N(pv.dep),res=km*taxa,lucro=bruto-N(j.gasolina)-N(j.outros)-res;return{km,kmp:kmDe(j,'off'),min,bruto,res,lucro,ph:min>0?lucro/(min/60):0,taxa}}
+const todas=()=>Object.entries(S.jornadas).map(([id,j])=>({...j,id})).sort((a,b)=>String(a.data).localeCompare(String(b.data))||N(a.trechos?.[0]?.ki)-N(b.trechos?.[0]?.ki));
+const fechadas=()=>todas().filter(j=>j.status==='fechada'),aberta=()=>todas().find(j=>j.status==='aberta');
+const ultKm=()=>Math.max(0,...todas().flatMap(j=>(j.trechos||[]).map(t=>N(fimT(t)))));
+function soma(js){const s={km:0,min:0,bruto:0,gas:0,lit:0,outros:0,res:0,lucro:0,via:0,n:js.length};for(const j of js){const c=calc(j);s.km+=c.km;s.min+=c.min;s.bruto+=c.bruto;s.res+=c.res;s.lucro+=c.lucro;s.gas+=N(j.gasolina);s.lit+=N(j.litros);s.outros+=N(j.outros);s.via+=N(j.viagens)}return s}
+const gasKm=()=>{const g=cfg().gas;if(g)return{v:g,o:'valor dos seus ajustes'};const s=soma(fechadas());return s.gas>0&&s.km>0?{v:s.gas/s.km,o:'sua média registrada'}:{v:.55,o:'estimativa inicial, ajuste em Ajustes'}};
+const metaH=()=>{const c=cfg();return N(c.meta)/Math.max(1,N(c.jornadas))/Math.max(1,N(c.horas))};
+function reserva(){const r={man:0,pne:0,dep:0},c=cfg();let pendente=0,ids=[];for(const j of fechadas()){const k=calc(j),p=j.prov||c;if(j.reserva==='transferida')for(const x in r)r[x]+=k.km*N(p[x]);else{pendente+=k.res;ids.push(j.id)}}
+  for(const u of Object.values(S.usos))if(u.cat in r)r[u.cat]-=N(u.valor);return{r,tot:r.man+r.pne+r.dep,pendente,ids}}
+const CAT={man:'Manutenção',pne:'Pneus',dep:'Depreciação'};
+
+/* ---------- peças ---------- */
+const odo=v=>{const s=String(Math.max(0,Math.floor(N(v)))).padStart(6,'0').slice(-6);return `<div class="odo" role="img" aria-label="Odômetro ${nf(v)} km">${[...s].map(d=>`<i><span style="transform:translateY(-${d*10}%)">${[0,1,2,3,4,5,6,7,8,9].map(n=>`<em>${n}</em>`).join('')}</span></i>`).join('')}<b>km</b></div>`};
+const giro=(el,v)=>{const s=String(Math.max(0,Math.floor(N(v)))).padStart(6,'0').slice(-6);el.querySelectorAll('.odo i>span').forEach((x,i)=>x.style.transform=`translateY(-${s[i]*10}%)`)};
+const road=j=>{const k=calc(j);return `<div class="road" role="img" aria-label="${nf(k.km)} km de Uber e ${nf(k.kmp)} km particulares">${(j.trechos||[]).map(t=>`<i class="${t.t==='on'?'':'p'}" style="flex:${Math.max(.5,N(fimT(t))-N(t.ki))}"></i>`).join('')}</div><div class="key"><span>${nf(k.km)} km de Uber</span><span>${nf(k.kmp)} km particulares, fora da conta</span></div>`};
+const nums=a=>`<dl class="nums">${a.map(([l,v,x])=>`<div><dt>${l}</dt><dd${x?` ${x}`:''}>${v}</dd></div>`).join('')}</dl>`;
+const bar=p=>`<div class="bar"><i style="width:${Math.max(0,Math.min(100,N(p)))}%"></i></div>`;
+const IC={hoje:'<path d="M4 17a8 8 0 1 1 16 0M12 17l4-6"/>',corrida:'<path d="M6 21V4M6 4h11l-3 4 3 4H6"/>',carro:'<path d="M3 16v-4l2.500-5h13L21 12v4zM3 12h18M6 16v3M18 16v3"/>',mes:'<path d="M4 20V11M10 20V4M16 20v-7M21 20H3"/>',ajustes:'<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>'};
+const TABS=[['hoje','Hoje'],['corrida','Corrida'],['carro','Carro'],['mes','Histórico'],['ajustes','Ajustes']];
+let tab='hoje',mes=null,rid={valor:'',km:'',min:''};
+
+/* ---------- telas ---------- */
+const V={
+hoje(){const a=aberta(),c=cfg(),m=dISO().slice(0,7),s=soma(fechadas().filter(j=>j.data.startsWith(m)));
+  const falta=c.meta-s.lucro,rit=s.min>0?s.lucro/(s.min/60):0;
+  const meta=`<section><h2>${falta>0?`Faltam ${R(falta)} para a meta do mês`:'Meta do mês batida'}</h2>${bar(s.lucro/c.meta*100)}<p class="mut">${R(s.lucro)} de lucro em ${s.n} ${s.n===1?'jornada':'jornadas'}, meta de ${R(c.meta)}. ${falta>0?(rit>0?`No seu ritmo de ${R(rit)} por hora, são cerca de ${nf(Math.ceil(falta/rit))} horas online.`:''):`Você passou ${R(-falta)} da meta.`}</p></section>`;
+  if(!a){const u=fechadas().at(-1),rs=reserva();return `<div class="field"><div><div class="top"><h1>Parado</h1><span>Último km registrado</span></div>${odo(ultKm())}<div class="acts"><button class="main" data-a="start">Começar jornada</button></div></div></div><main>${meta}
+   ${rs.pendente>.004?`<section><h2>Separe ${R(rs.pendente)} para o carro</h2><p class="mut">Reserva de ${rs.ids.length} ${rs.ids.length===1?'jornada que ainda não foi transferida':'jornadas que ainda não foram transferidas'}.</p><button data-a="transf">Já transferi</button></section>`:''}
+   ${solo&&u&&Date.now()-bk>7*864e5?`<section><h2>Faça um backup</h2><p class="mut">${bk?'O último tem mais de 7 dias.':'Seus registros existem só neste aparelho.'} Salve o arquivo no iCloud Drive.</p><button data-a="bkp">Fazer backup</button></section>`:''}
+   ${u?`<section><h2>Última jornada, ${dia(u.data)}</h2>${road(u)}${nums([['Lucro',R(calc(u).lucro)],['Lucro por hora',R(calc(u).ph)]])}<button data-a="edit" data-id="${esc(u.id)}">Ver e corrigir</button></section>`:'<section><h2>Comece pelo odômetro</h2><p>Toque em Começar jornada e digite o km do painel. O app conta as horas e separa os km particulares.</p><button data-a="rest">Restaurar backup</button></section>'}</main>`}
+  const k=calc(a),t=a.trechos.at(-1),on=t.t==='on',g=gasKm(),est=k.bruto-k.km*(g.v+k.taxa)-N(a.outros);
+  return `<div class="field ${on?'on':'off'}"><div><div class="top"><h1>${on?'Online':'Offline'}</h1><span><b id="tmr">${hm(k.min)}</b> online</span></div>${odo(fimT(t))}
+   <p>${on?'Contando km de Uber':'Contando km particulares'} desde o km ${nf(t.ki)}.</p>
+   <div class="acts"><button class="main" data-a="troca">${on?'Fiquei offline':'Voltei a ficar online'}</button><button data-a="parcial">Atualizar ganhos</button><button data-a="gasto">Lançar gasto</button><button data-a="fim" style="grid-column:1/-1">Encerrar jornada</button></div></div></div>
+   <main><section><h2>A estrada de hoje</h2>${road(a)}</section>
+   <section>${nums([['Ganhos até agora',R(k.bruto)],['Lucro estimado',R(est)],['Reserva do carro',R(k.res)],['Gasolina lançada',R(a.gasolina)]])}<p class="mut">O lucro estimado usa ${R(g.v)}/km de gasolina (${g.o}) e vale até o último km informado. Ao encerrar, entra a gasolina lançada.</p></section>${meta}
+   <section><h2>Errou algum km?</h2><button data-a="edit" data-id="${esc(a.id)}">Corrigir trechos</button></section></main>`},
+corrida(){const g=gasKm(),c=cfg(),tx=g.v+N(c.man)+N(c.pne)+N(c.dep),mh=metaH();
+  return `<div class="field" id="rf"><div><div class="top"><h1>Vale a pena?</h1></div><p id="rv" class="big" aria-live="polite"></p><p id="rx" style="min-height:3em"></p>
+   <div class="three">${[['valor','Valor (R$)'],['km','Km total'],['min','Minutos']].map(([i,l])=>`<label>${l}<input id="r-${i}" inputmode="decimal" autocomplete="off" value="${esc(rid[i])}"></label>`).join('')}</div></div></div>
+   <main><section><h2>Mínimo para bater ${R(mh)} por hora</h2><table><thead><tr><th>Corrida</th><th>Aceite a partir de</th></tr></thead><tbody>${[[3,10],[5,15],[8,20],[12,30],[20,40],[30,50]].map(([k,m])=>`<tr><td>${k} km em ${m} min</td><td>${R(k*tx+m/60*mh)}</td></tr>`).join('')}</tbody></table>
+   <p class="mut">Some ao km e aos minutos o trajeto até o passageiro. A conta desconta ${R(g.v)}/km de gasolina (${g.o}) e ${R(tx-g.v)}/km de reserva. O tempo parado esperando corrida não entra. Use com o carro parado.</p></section></main>`},
+carro(){const r=reserva(),mx=Math.max(1,...Object.values(r.r)),km=ultKm(),rv=Object.entries(S.revisoes),us=Object.entries(S.usos).sort((a,b)=>String(b[1].data).localeCompare(String(a[1].data)));
+  const part=todas().reduce((a,j)=>a+calc(j).kmp,0),ks=todas().map(j=>j.trechos||[]).filter(t=>t.length);let gap=0;for(let i=1;i<ks.length;i++)gap+=Math.max(0,N(ks[i][0].ki)-N(fimT(ks[i-1].at(-1))));
+  const ub=soma(fechadas()).km,tot=ub+part+gap;
+  return `<div class="field"><div><div class="top"><h1>Reserva do carro</h1></div><p class="big">${R(r.tot)}</p><p>${r.pendente>.004?`Guardado até agora. Ainda falta separar ${R(r.pendente)}.`:'Guardado até agora. Nada pendente para separar.'}</p><div class="acts">${r.pendente>.004?`<button class="main" data-a="transf">Já transferi ${R(r.pendente)}</button>`:''}<button data-a="uso" style="grid-column:1/-1">Usar a reserva</button></div></div></div>
+  <main><section><h2>Quanto há para cada coisa</h2>${Object.keys(CAT).map(c=>`<div><div class="top"><span>${CAT[c]}</span><b class="${r.r[c]<-.004?'bad':''}">${R(r.r[c])}</b></div>${bar(r.r[c]/mx*100)}</div>`).join('')}</section>
+  <section><h2>Próximas revisões</h2>${rv.length?`<ul class="list">${rv.map(([id,v])=>{const f=N(v.km)+N(v.cada)-km;return `<li><button class="row" data-a="rev" data-id="${esc(id)}"><b>${esc(v.nome)}</b><b class="${f<=0?'bad':''}">${f>0?`faltam ${nf(f)} km`:`passou ${nf(-f)} km`}</b><span class="mut">No km ${nf(N(v.km)+N(v.cada))}</span>${bar((km-N(v.km))/Math.max(1,N(v.cada))*100)}</button></li>`}).join('')}</ul>`:'<p class="mut">Cadastre troca de óleo, rodízio de pneus ou alinhamento. O app avisa quantos km faltam, pelo seu odômetro.</p>'}<button data-a="rev">Adicionar revisão</button></section>
+  ${tot>0?`<section><h2>Para onde vão os km</h2><div class="road"><i style="flex:${ub||.1}"></i><i class="p" style="flex:${part+gap||.1}"></i></div><p>${nf(ub)} km de Uber e ${nf(part+gap)} km particulares desde o primeiro registro. A reserva cobre só os km de Uber.</p></section>`:''}
+  ${us.length?`<section><h2>Usos da reserva</h2><ul class="list">${us.map(([id,u])=>`<li><button class="row" data-a="uso" data-id="${esc(id)}"><b>${esc(u.desc||CAT[u.cat])}</b><b>${R(u.valor)}</b><span class="mut">${esc(CAT[u.cat])}, ${dia(u.data)}</span></button></li>`).join('')}</ul></section>`:''}</main>`},
+mes(){const todos=fechadas();mes=mes||(todos.at(-1)?.data||dISO()).slice(0,7);const js=todos.filter(j=>j.data.startsWith(mes)),s=soma(js),c=cfg(),[y,m]=mes.split('-').map(Number),nome=new Date(y,m-1,1).toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
+  const mx=Math.max(1,...js.map(j=>calc(j).lucro)),wd=DL.map((n,i)=>{const w=soma(todos.filter(j=>dD(j.data).getDay()===i));return{n,k:w.n,v:w.min>0?w.lucro/(w.min/60):0}}).filter(w=>w.k).sort((a,b)=>b.v-a.v),wm=Math.max(1,...wd.map(w=>w.v));
+  return `<div class="field"><div><div class="mes"><button data-a="mes" data-d="-1" aria-label="Mês anterior">‹</button><h1>${esc(nome[0].toUpperCase()+nome.slice(1))}</h1><button data-a="mes" data-d="1" aria-label="Próximo mês">›</button></div><p class="big">${R(s.lucro)}</p><p>${js.length?`de lucro, ${nf(s.lucro/c.meta*100)}% da meta de ${R(c.meta)}`:'Nenhuma jornada neste mês.'}</p>${js.length?bar(s.lucro/c.meta*100):''}</div></div>
+  <main>${js.length?`<section><h2>Lucro de cada jornada</h2><div class="chart">${js.map(j=>{const k=calc(j);return `<button data-a="edit" data-id="${esc(j.id)}"><span>${dia(j.data)}</span><i style="width:${Math.max(1,k.lucro/mx*100)}%"></i><b class="${k.lucro<0?'bad':''}">${nf(k.lucro,2)}</b></button>`}).join('')}</div><p class="mut">Toque em uma jornada para ver ou corrigir.</p></section>
+  <section><h2>Resumo</h2>${nums([['Ganhos e extras',R(s.bruto)],['Lucro por hora',R(s.min?s.lucro/(s.min/60):0)],['Gasolina',R(s.gas)],['Gasolina por km',R(s.km?s.gas/s.km:0)],['Reserva do carro',R(s.res)],['Outros gastos',R(s.outros)],['Km de Uber',nf(s.km)],['Horas online',hm(s.min)],['Viagens',nf(s.via)],['Ganho por viagem',R(s.via?s.bruto/s.via:0)]])}</section>`:''}
+  ${wd.length>1?`<section><h2>Dias que rendem mais por hora</h2><div class="chart">${wd.map(w=>`<div class="wd" style="display:grid;grid-template-columns:128px minmax(0,1fr) 72px;gap:8px;align-items:center"><span>${w.n} <span class="mut">(${w.k})</span></span><i style="width:${Math.max(1,w.v/wm*100)}%"></i><b>${nf(w.v,2)}</b></div>`).join('')}</div><p class="mut">R$ de lucro por hora online, em todos os meses. Entre parênteses, quantas jornadas. Com poucas, ainda é só um indício.</p></section>`:''}
+  <section><div class="line"><button data-a="nova">Lançar jornada passada</button><button data-a="csv">Exportar planilha</button></div></section></main>`},
+ajustes(){const c=cfg(),st={ok:'Tudo salvo na sua conta.',espera:'Salvo neste aparelho. Vou enviar para a sua conta quando a conexão voltar.',local:'Salvo neste aparelho. '+(bk?`Último backup em ${dia(dISO(new Date(bk)))}.`:'Você ainda não fez backup.'),cheio:'Não consegui salvar neste aparelho. Faça um backup agora.',erro:'Não consegui salvar na sua conta. Os dados estão neste aparelho: faça um backup.'}[sync];
+  return `<div class="field"><div><div class="top"><h1>Ajustes</h1></div><p>${st}</p></div></div><main><section><h2>Meta</h2>${nums([['Lucro por mês',R(c.meta)],['Jornadas por mês',nf(c.jornadas)],['Por jornada',R(c.meta/Math.max(1,c.jornadas))],['Por hora',R(metaH())]])}<button data-a="cmeta">Mudar meta</button></section>
+  <section><h2>Reserva por km</h2>${nums([['Manutenção',R(c.man)],['Pneus',R(c.pne)],['Depreciação',R(c.dep)],['Total por km',R(N(c.man)+N(c.pne)+N(c.dep))]])}<p class="mut">Mudar estes valores vale para as próximas jornadas. As já encerradas guardam o valor da época.</p><button data-a="cprov">Mudar reserva</button></section>
+  <section><h2>Backup</h2><p class="mut">O backup guarda tudo em um arquivo. Restaurar junta o arquivo com o que já está aqui.</p><div class="line"><button data-a="bkp">Fazer backup</button><button data-a="rest">Restaurar backup</button></div><p class="mut">Versão ${VER}</p></section></main>`}};
+function render(){if(!loaded){nav();return}const y=scrollY,f=document.activeElement?.id;app.innerHTML=V[tab]();nav();if(tab==='corrida'){rcalc();if(f&&f.startsWith('r-'))$(f)?.focus()}scrollTo(0,y)}
+function nav(){$('nav').innerHTML=TABS.map(([i,l])=>`<button type="button" data-a="tab" data-id="${i}"${tab===i?' aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true">${IC[i]}</svg>${l}</button>`).join('')}
+function rcalc(){const v=P(rid.valor),k=P(rid.km),m=P(rid.min),f=$('rf'),g=gasKm(),c=cfg(),tx=g.v+N(c.man)+N(c.pne)+N(c.dep),mh=metaH();if(!f)return;
+  if(!v||k==null||!m){f.className='field';$('rv').textContent='R$ –/hora';$('rx').textContent='Digite a oferta: valor, km e minutos.';return}
+  const l=v-k*tx,h=l/(m/60),ok=h>=mh,q=!ok&&h>=mh*.8;f.className='field '+(ok?'on':q?'off':'');$('rv').textContent=R(h)+'/hora';
+  $('rx').textContent=(ok?'Vale. ':q?'No limite. ':'Não compensa. ')+`Sobram ${R(l)} depois de gasolina e reserva.`+(ok?'':` Para valer, teria que pagar ${R(k*tx+m/60*mh)}.`)}
+
+/* ---------- formulários ---------- */
+let cur=null;
+const F=(id,l,v,o={})=>`<label for="${id}"><span>${l}</span>${o.opt?`<select id="${id}">${o.opt.map(([a,b])=>`<option value="${a}"${a===v?' selected':''}>${b}</option>`).join('')}</select>`:o.area?`<textarea id="${id}">${esc(v)}</textarea>`:`<input id="${id}" value="${esc(v)}" ${o.type?`type="${o.type}"`:'type="text"'} ${o.type||o.txt?'':'inputmode="decimal"'} autocomplete="off" ${o.max?`maxlength="${o.max}"`:''}>`}${o.h?`<small>${o.h}</small>`:''}</label>`;
+const val=i=>P($(i)?.value),txt=i=>($(i)?.value||'').trim();
+const kmF=(v,h)=>`<div id="kd">${odo(v)}</div>`+F('km','Km no painel agora',inp(v,0),{h})+'<p id="kh" class="mut" role="status"></p>';
+const horas=j=>{const m=Math.round(j.minutos??minT(j));return `<div class="two">${F('hh','Horas online',Math.floor(m/60))}${F('mm','Minutos',m%60)}</div>`};
+const dinheiro=j=>`<div class="two">${F('ganhos','Ganhos no app (R$)',inp(j.ganhos))}${F('extras','Extras (R$)',inp(j.extras))}${F('viagens','Viagens',inp(j.viagens))}${F('gasolina','Gasolina (R$)',inp(j.gasolina))}${F('litros','Litros',inp(j.litros))}${F('outros','Outros gastos (R$)',inp(j.outros))}</div><p class="mut">Em extras, lance só o que ainda não está nos ganhos do app.</p>${F('obs','Observações',j.obs||'',{area:1})}`;
+const lerD=j=>{const h=val('hh'),m=val('mm');for(const k of['ganhos','extras','viagens','gasolina','litros','outros'])j[k]=val(k)||0;j.obs=txt('obs');if(h!=null||m!=null)j.minutos=Math.round(N(h)*60+N(m));return j};
+const cat=()=>Object.entries(CAT);
+const copia=id=>JSON.parse(JSON.stringify(S.jornadas[id]));
+const provs=()=>{const c=cfg();return{man:c.man,pne:c.pne,dep:c.dep}};
+// confere o km: não pode voltar, e um salto grande pede um segundo toque
+function chkKm(min,lim=400){const k=val('km');if(k==null)return erro('Digite o km do painel.','km');if(k<min)return erro(`O km não pode ser menor que ${nf(min)}, o último registrado.`,'km');if(k-min>lim&&cur.ok!==k){cur.ok=k;return erro(`São ${nf(k-min)} km a mais. Se estiver certo, toque de novo para confirmar.`,'km')}return k}
+function erro(m,f){$('er').textContent=m;$('er').scrollIntoView({block:'nearest'});if(f)$(f)?.focus();return null}
+function trRow(t={t:'on'}){return `<div class="tr"><select aria-label="Tipo do trecho"><option value="on">Uber</option><option value="off"${t.t==='off'?' selected':''}>Particular</option></select><input inputmode="numeric" aria-label="Km inicial" placeholder="Início" value="${inp(t.ki,0)}"><input inputmode="numeric" aria-label="Km final" placeholder="Fim" value="${inp(t.kf??t.ka,0)}"><button type="button" data-a="trdel" aria-label="Remover trecho">×</button></div>`}
+const FORM={
+start:{t:'Começar jornada',b:'Ficar online',h:()=>kmF(ultKm()||'','Se você rodou desde a última jornada, digite o km atual. A diferença fica como particular.'),s(){const k=chkKm(ultKm(),3000);if(k==null)return;put('jornadas',uid(),{data:dISO(),status:'aberta',trechos:[{t:'on',ki:k,hi:Date.now()}],ganhos:0,extras:0,gasolina:0,litros:0,outros:0,viagens:0,obs:''},'Jornada começada');return 1}},
+troca:{t:()=>aberta().trechos.at(-1).t==='on'?'Fiquei offline':'Voltei a ficar online',b:'Salvar km',h(){const t=aberta().trechos.at(-1);return kmF(fimT(t),t.t==='on'?'Fecha o trecho de Uber aqui. O que rodar agora fica fora da conta.':'Fecha o trecho particular aqui e abre um novo trecho de Uber.')},
+  s(){const a=aberta(),j=copia(a.id),t=j.trechos.at(-1),k=chkKm(fimT(t));if(k==null)return;const n=Date.now();t.kf=k;t.hf=n;delete t.ka;const v=t.t==='on'?'off':'on';j.trechos.push({t:v,ki:k,hi:n});put('jornadas',a.id,j,v==='off'?'Você está offline':'Você está online');return 1}},
+parcial:{t:'Atualizar ganhos',b:'Atualizar',h(){const a=aberta();return F('g','Ganhos no app até agora (R$)',inp(a.ganhos))+F('x','Extras até agora (R$)',inp(a.extras))+kmF(fimT(a.trechos.at(-1)))},s(){const a=aberta(),j=copia(a.id),t=j.trechos.at(-1),k=chkKm(t.ki);if(k==null)return;j.ganhos=val('g')||0;j.extras=val('x')||0;t.ka=k;put('jornadas',a.id,j,'Ganhos atualizados');return 1}},
+gasto:{t:'Lançar gasto',b:'Lançar gasto',h:()=>F('gt','Tipo','gas',{opt:[['gas','Gasolina'],['out','Outro (pedágio, lavagem, lanche)']]})+`<div class="two">${F('gv','Valor (R$)','')}${F('gl','Litros','',{})}</div>`+F('gd','Descrição','',{txt:1,max:80,h:'Opcional. Vai para as observações.'}),s(){const a=aberta(),j=copia(a.id),v=val('gv');if(!v)return erro('Digite o valor do gasto.','gv');if(txt('gt')==='gas'){j.gasolina=N(j.gasolina)+v;j.litros=N(j.litros)+N(val('gl'))}else j.outros=N(j.outros)+v;const d=txt('gd');if(d)j.obs=[j.obs,d+' '+R(v)].filter(Boolean).join('\n');put('jornadas',a.id,j,`${R(v)} lançados`);return 1}},
+fim:{t:'Encerrar jornada',b:'Encerrar jornada',h(){const a=aberta(),t=a.trechos.at(-1);return kmF(fimT(t),t.t==='on'?'Fecha o último trecho de Uber.':'Fecha o trecho particular.')+horas(a)+dinheiro(a)},s(){const a=aberta(),j=copia(a.id),t=j.trechos.at(-1),k=chkKm(fimT(t));if(k==null)return;t.kf=k;t.hf=Date.now();delete t.ka;lerD(j);j.status='fechada';j.prov=provs();j.reserva='pendente';put('jornadas',a.id,j,`Lucro de ${R(calc(j).lucro)}. Separe ${R(calc(j).res)}.`);return 1}},
+edit:{t:id=>id?'Corrigir jornada':'Lançar jornada passada',b:'Salvar jornada',h(id){const j=id?S.jornadas[id]:{data:dISO(),trechos:[{t:'on'}],minutos:0,status:'fechada',reserva:'pendente'},ab=j.status==='aberta';return F('data','Data',j.data,{type:'date'})+`<div><b>Trechos do dia</b><p class="mut">Km inicial e final de cada trecho, na ordem.</p></div><div id="trs" style="display:grid;gap:8px">${j.trechos.map(trRow).join('')}</div><button type="button" data-a="tradd">Adicionar trecho</button>`+(ab?'<p class="mut">Horas e ganhos você confere ao encerrar.</p>':horas(j)+dinheiro(j)+F('resv','Reserva do carro',j.reserva||'pendente',{opt:[['pendente','Ainda não transferi'],['transferida','Já transferi']]}))+(id?'<button type="button" class="bad" data-a="del" data-c="jornadas">Excluir jornada</button>':'')},
+  s(id){const j=id?copia(id):{status:'fechada',prov:provs()},ab=j.status==='aberta',old=j.trechos||[],rows=[...document.querySelectorAll('#trs .tr')];if(!txt('data'))return erro('Escolha a data.','data');if(!rows.length)return erro('Adicione pelo menos um trecho.');const ts=[];
+    for(let i=0;i<rows.length;i++){const e=rows[i].querySelectorAll('select,input'),ki=P(e[1].value),kf=P(e[2].value),last=ab&&i===rows.length-1,o=old[rows[i].dataset.i??-1]||{};if(ki==null||(kf==null&&!last))return erro(`Preencha o km inicial e final do trecho ${i+1}.`);if(kf!=null&&kf<ki)return erro(`No trecho ${i+1}, o km final é menor que o inicial.`);if(ts.length&&ki<fimT(ts.at(-1)))return erro(`O trecho ${i+1} começa antes do fim do trecho anterior.`);
+      const t={t:e[0].value,ki};if(o.hi)t.hi=o.hi;if(last){if(kf!=null&&kf>ki)t.ka=kf;t.hi=t.hi||Date.now()}else{t.kf=kf;if(o.hf)t.hf=o.hf;else if(ab&&t.hi)t.hf=Date.now()}ts.push(t)}
+    j.data=txt('data');j.trechos=ts;if(!ab){lerD(j);j.reserva=txt('resv')}put('jornadas',id||uid(),j,'Jornada salva');mes=j.data.slice(0,7);return 1}},
+uso:{t:id=>id?'Corrigir uso da reserva':'Usar a reserva',b:'Salvar uso',h(id){const u=id?S.usos[id]:{cat:'man',data:dISO()};return F('uc','Tirar de',u.cat,{opt:cat()})+`<div class="two">${F('uv','Valor (R$)',inp(u.valor))}${F('ud','Data',u.data,{type:'date'})}</div>`+F('ux','O que foi feito',u.desc||'',{txt:1,max:80})+(id?'<button type="button" class="bad" data-a="del" data-c="usos">Excluir uso</button>':'')},s(id){const v=val('uv');if(!v)return erro('Digite o valor.','uv');put('usos',id||uid(),{cat:txt('uc'),valor:v,data:txt('ud')||dISO(),desc:txt('ux')},'Uso da reserva salvo');return 1}},
+rev:{t:id=>id?'Revisão':'Adicionar revisão',b:'Salvar revisão',h(id){const v=id?S.revisoes[id]:{};return F('vn','O que revisar',v.nome||'',{txt:1,max:50,h:'Por exemplo, troca de óleo.'})+`<div class="two">${F('vk','Km da última vez',inp(v.km,0))}${F('vc','Repetir a cada (km)',inp(v.cada,0))}</div><p class="mut">O intervalo certo está no manual do carro.</p>`+(id?'<button type="button" data-a="feita">Fiz agora, no km '+nf(ultKm())+'</button><button type="button" class="bad" data-a="del" data-c="revisoes">Excluir revisão</button>':'')},s(id){const n=txt('vn'),k=val('vk'),c=val('vc');if(!n)return erro('Dê um nome para a revisão.','vn');if(k==null)return erro('Digite o km da última vez.','vk');if(!c)return erro('Digite de quantos em quantos km repetir.','vc');put('revisoes',id||uid(),{nome:n,km:k,cada:c},'Revisão salva');return 1}},
+cmeta:{t:'Mudar meta',b:'Salvar meta',h(){const c=cfg();return F('a1','Lucro por mês (R$)',inp(c.meta))+`<div class="two">${F('a2','Jornadas por mês',inp(c.jornadas))}${F('a3','Horas por jornada',inp(c.horas))}</div>`},s(){const a=val('a1'),b=val('a2'),c=val('a3');if(!(a>0&&b>0&&c>0))return erro('Os três valores precisam ser maiores que zero.');put('ajustes','geral',{...cfg(),meta:a,jornadas:b,horas:c},'Meta salva');return 1}},
+cprov:{t:'Mudar reserva por km',b:'Salvar reserva',h(){const c=cfg();return `<div class="three">${F('p1','Manutenção',inp(c.man))}${F('p2','Pneus',inp(c.pne))}${F('p3','Depreciação',inp(c.dep))}</div>`+F('p4','Gasolina por km (R$)',inp(c.gas),{h:'Usada nas estimativas. Deixe vazio para usar a média dos seus registros.'})},s(){const x=['p1','p2','p3'].map(val);if(x.some(v=>v==null||v<0))return erro('Preencha os três valores. Use 0 se não quiser reservar.');put('ajustes','geral',{...cfg(),man:x[0],pne:x[1],dep:x[2],gas:val('p4')||null},'Reserva salva');return 1}}};
+function abrir(n,id,vals){const f=FORM[n];cur={n,id};dlg.innerHTML=`<form id="fm" novalidate><h2 id="dt" tabindex="-1">${typeof f.t==='function'?f.t(id):f.t}</h2>${f.h(id)}<p id="er" class="bad" role="alert"></p><div class="end"><button type="button" data-a="fecha">Cancelar</button><button class="go">${f.b}</button></div></form>`;
+  document.querySelectorAll('#trs .tr').forEach((r,i)=>r.dataset.i=i);if(vals)[...dlg.querySelectorAll('input,select,textarea')].forEach((e,i)=>{if(vals[i]!=null)e.value=vals[i]});
+  if(!dlg.open)dlg.showModal();const k=$('km');if(k&&n!=='fim'&&n!=='parcial'){k.focus();k.select()}else $('dt').focus();if(k)dicaKm()}
+function dicaKm(){const k=val('km'),h=$('kh');giro($('kd'),k||0);if(!cur)return;const b=cur.n==='start'?ultKm():aberta()?.trechos.at(-1).ki;if(k==null||!b||k<b){h.textContent='';return}const d=k-b,on=aberta()?.trechos.at(-1).t==='on';h.textContent=cur.n==='start'?(d?`${nf(d)} km particulares desde a última jornada.`:''):`${nf(d)} km neste trecho ${on?'de Uber':'particular'}.`}
+dlg.addEventListener('close',()=>{cur=null;dlg.innerHTML=''});
+dlg.addEventListener('submit',e=>{e.preventDefault();if(FORM[cur.n].s(cur.id))dlg.close()});
+dlg.addEventListener('focusin',e=>{if(e.target.matches('input[inputmode]')&&e.target.value==='0')e.target.select()});
+
+/* ---------- arquivos ---------- */
+async function salvar(nome,data,tipo){if(solo){const f=new File([data],nome,{type:tipo});
+    if(navigator.canShare&&navigator.canShare({files:[f]})&&matchMedia('(pointer:coarse)').matches){try{await navigator.share({files:[f]});return true}catch(e){if(e.name==='AbortError')return false}}
+    const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=nome;document.body.append(a);a.click();a.remove();return true}
+  let d=null;try{d=window.claude&&window.claude.use?await window.claude.use('downloads'):null}catch(e){}
+  if(d){try{await d.save({filename:nome,data});toast('Arquivo salvo')}catch(e){toast('O arquivo não foi salvo.')}return}
+  try{await navigator.clipboard.writeText(data);toast('Conteúdo copiado. Cole em Notas ou em uma planilha.')}catch(e){toast('Não consegui gerar o arquivo aqui.')}}
+function csv(){const q=s=>{s=String(s??'');if(/^[=+@-]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'},n=(v,d=2)=>N(v).toFixed(d).replace('.',',');
+  const l=[['Data','Odômetro inicial','Odômetro final','Km de Uber','Km particulares','Horas online','Viagens','Ganhos no app (R$)','Extras (R$)','Gasolina (L)','Gasto gasolina (R$)','Outros gastos (R$)','Provisões por km (R$)','Lucro econômico (R$)','Lucro/hora (R$)','Reserva','Observações'].map(q).join(';')];
+  for(const j of fechadas()){const k=calc(j);l.push([dD(j.data).toLocaleDateString('pt-BR'),n(j.trechos[0].ki,0),n(fimT(j.trechos.at(-1)),0),n(k.km,0),n(k.kmp,0),n(k.min/60),n(j.viagens,0),n(j.ganhos),n(j.extras),n(j.litros),n(j.gasolina),n(j.outros),n(k.res),n(k.lucro),n(k.ph),q(j.reserva),q(j.obs)].join(';'))}
+  salvar('diario-de-bordo.csv','\ufeff'+l.join('\r\n'),'text/csv')}
+async function restaurar(f){try{const x=JSON.parse(await f.text());if(x.app!=='diario-de-bordo')throw 0;let n=0;for(const c of COLS)for(const[id,d]of Object.entries(x.dados[c]||{})){if(!/^[\w-]+$/.test(id)||!d||typeof d!=='object'||(c==='jornadas'&&!(Array.isArray(d.trechos)&&d.trechos.length&&d.data)))continue;S[c][id]=d;if(!solo)pend[c+'/'+id]=uid();if(c==='jornadas')n++}keep();flush();render();toast(`${n} jornadas restauradas`)}catch(e){toast('Este arquivo não é um backup do Diário de bordo.')}}
+
+/* ---------- toques ---------- */
+const A={
+tab(b){tab=b.dataset.id;render();scrollTo(0,0)},fecha(){dlg.close()},
+undo(){$('toast').hidden=true;const u=undo||[];undo=null;for(const[c,id,p]of u)put(c,id,p)},
+transf(){const ids=reserva().ids;undo=null;const u=ids.map(id=>['jornadas',id,S.jornadas[id]]);const v=reserva().pendente;for(const id of ids)put('jornadas',id,{...S.jornadas[id],reserva:'transferida'});undo=u;toast(`${R(v)} na reserva`,true)},
+mes(b){const[y,m]=mes.split('-').map(Number);mes=dISO(new Date(y,m-1+Number(b.dataset.d),1)).slice(0,7);render()},
+nova(){abrir('edit')},csv,async bkp(){if(await salvar('diario-de-bordo-backup-'+dISO()+'.json',JSON.stringify({app:'diario-de-bordo',dados:S}),'application/json')){bk=Date.now();try{localStorage.setItem('bordo-backup',bk)}catch(e){}render();toast('Backup feito')}},rest(){$('arq').click()},
+tradd(){const ult=[...document.querySelectorAll('#trs .tr')].at(-1),i=ult?.querySelectorAll('input')[1].value,t=ult?.querySelector('select').value==='on'?'off':'on';$('trs').insertAdjacentHTML('beforeend',trRow({t,ki:P(i)}))},
+trdel(b){b.closest('.tr').remove()},
+del(b){if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Toque de novo para excluir';return}const{id}=cur;dlg.close();put(b.dataset.c,id,null,'Excluído')},
+feita(){const id=cur.id,v=S.revisoes[id];dlg.close();put('revisoes',id,{...v,km:ultKm()},'Revisão registrada')}};
+addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;if(A[a])A[a](b);else if(FORM[a])abrir(a,b.dataset.id)});
+addEventListener('input',e=>{const i=e.target.id;if($('er'))$('er').textContent='';if(i==='km')dicaKm();else if(i&&i.startsWith('r-')){rid[i.slice(2)]=e.target.value;rcalc()}});
+addEventListener('change',e=>{if(e.target.id==='arq'&&e.target.files[0]){restaurar(e.target.files[0]);e.target.value=''}});
+setInterval(()=>{const a=aberta(),t=$('tmr');if(a&&t)t.textContent=hm(minT(a))},15000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!dlg.open)render()});
+
+if(solo&&'serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+const hot=window.claude&&window.claude.hot;
+if(hot&&hot.snapshot)hot.snapshot(()=>({tab,mes,rid,f:cur&&{n:cur.n,id:cur.id,rows:document.querySelectorAll('#trs .tr').length,v:[...dlg.querySelectorAll('input,select,textarea')].map(e=>e.value)}}));
+const boot=d=>{d=d||{};if(d.tab&&V[d.tab])tab=d.tab;mes=d.mes||null;if(d.rid)rid=d.rid;render();
+  if(d.f&&FORM[d.f.n]&&loaded)try{abrir(d.f.n,d.f.id);while(document.querySelectorAll('#trs .tr').length<N(d.f.rows))$('trs').insertAdjacentHTML('beforeend',trRow());while(document.querySelectorAll('#trs .tr').length>N(d.f.rows))$('trs').lastElementChild.remove();dlg.querySelectorAll('input,select,textarea').forEach((e,i)=>{if(d.f.v[i]!=null)e.value=d.f.v[i]});if($('km'))dicaKm()}catch(e){}};
+if(hot&&hot.ready)hot.ready(boot);else boot(hot&&hot.data);
+}
+</script>
+</body>
+</html>
